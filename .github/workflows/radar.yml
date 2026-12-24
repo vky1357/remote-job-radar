@@ -1,0 +1,43 @@
+name: RemotePulse Job Radar
+
+on:
+  schedule:
+    # Runs every 2 hours at minute 17 (avoids top-of-hour queue delays)
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  collect-jobs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Fetch and archive matching remote jobs
+        env:
+          # Optional: add HIMALAYAS_API_KEY in Repo Settings -> Secrets for higher limits
+          HIMALAYAS_API_KEY: ${{ secrets.HIMALAYAS_API_KEY }}
+        run: python fetch_jobs.py
+
+      - name: Commit archive updates if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/jobs.json
+          if git diff --cached --quiet; then
+            echo "No new job updates to commit."
+          else
+            git commit -m "chore(radar): update job archive $(date -u +'%Y-%m-%d %H:%M UTC')"
+            git push
+          fi
