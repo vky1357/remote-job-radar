@@ -478,6 +478,7 @@ async def fetch_greenhouse_board(
                 posted_ts=posted_ts,
                 location=loc_label,
                 is_restricted=is_restricted,
+                location_status=loc_status,
                 tags=depts,
                 experience=detect_experience(title, desc),
                 url=item.get("absolute_url") or f"https://boards.greenhouse.io/{slug}",
@@ -539,6 +540,7 @@ async def fetch_ashby_board(
                 posted_ts=posted_ts,
                 location=loc_label,
                 is_restricted=is_restricted,
+                location_status=loc_status,
                 tags=tags,
                 experience=detect_experience(title, desc),
                 url=item.get("applyUrl") or item.get("jobUrl") or f"https://jobs.ashbyhq.com/{slug}",
@@ -602,6 +604,7 @@ async def fetch_lever_board(
                 posted_ts=parse_timestamp(item.get("createdAt")),
                 location=loc_label,
                 is_restricted=is_restricted,
+                location_status=loc_status,
                 tags=tags,
                 experience=detect_experience(title, desc),
                 url=item.get("hostedUrl") or item.get("applyUrl") or f"https://jobs.lever.co/{slug}",
@@ -683,14 +686,8 @@ async def fetch_himalayas(client: httpx.AsyncClient, cfg: dict[str, Any]) -> lis
 
             desc = strip_html(item.get("description") or item.get("excerpt") or "")
             loc_list = [str(x).strip() for x in (item.get("locationRestrictions") or []) if str(x).strip()]
-            if not loc_list:
-                is_restricted, loc_label = False, "Worldwide"
-            else:
-                loc_joined = ", ".join(loc_list[:3])
-                if any(any(g in entry.lower() for g in GLOBAL_OPEN_TERMS) for entry in loc_list):
-                    is_restricted, loc_label = False, loc_joined
-                else:
-                    is_restricted, loc_label = True, loc_joined
+            loc_raw = ", ".join(loc_list) if loc_list else "Worldwide"
+            is_restricted, loc_label, loc_status = analyze_location(loc_raw, desc)
 
             cats = [str(c).replace("-", " ").title() for c in (item.get("categories") or [])]
             seniority = [str(s) for s in (item.get("seniority") or [])]
@@ -709,6 +706,7 @@ async def fetch_himalayas(client: httpx.AsyncClient, cfg: dict[str, Any]) -> lis
                     posted_ts=parse_timestamp(item.get("pubDate")),
                     location=loc_label,
                     is_restricted=is_restricted,
+                    location_status=loc_status,
                     tags=[c for c in cats if c],
                     experience=detect_experience(title, desc, seniority),
                     url=item.get("applicationLink") or item.get("guid") or "https://himalayas.app",
@@ -765,6 +763,7 @@ async def fetch_jobicy(client: httpx.AsyncClient, cfg: dict[str, Any]) -> list[d
                 posted_ts=parse_timestamp(item.get("pubDate")),
                 location=loc_label,
                 is_restricted=is_restricted,
+                location_status=loc_status,
                 tags=tags,
                 experience=detect_experience(title, desc, [job_level] if job_level else None),
                 url=item.get("url") or "https://jobicy.com",
@@ -820,6 +819,7 @@ async def fetch_wwr(client: httpx.AsyncClient, cfg: dict[str, Any]) -> list[dict
                 posted_ts=parse_timestamp(item.findtext("pubDate")),
                 location=loc_label,
                 is_restricted=is_restricted,
+                location_status=loc_status,
                 tags=tags,
                 experience=detect_experience(title, desc),
                 url=link,
@@ -859,6 +859,7 @@ async def fetch_remotive(client: httpx.AsyncClient, cfg: dict[str, Any]) -> list
                 posted_ts=parse_timestamp(item.get("publication_date")),
                 location=loc_label,
                 is_restricted=is_restricted,
+                location_status=loc_status,
                 tags=tags,
                 experience=detect_experience(title, desc),
                 url=item.get("url") or "https://remotive.com",
@@ -907,6 +908,7 @@ async def fetch_remoteok(client: httpx.AsyncClient, cfg: dict[str, Any]) -> list
                 posted_ts=parse_timestamp(item.get("epoch") or item.get("date")),
                 location=loc_label,
                 is_restricted=is_restricted,
+                location_status=loc_status,
                 tags=tags,
                 experience=detect_experience(title, desc),
                 url=url,
@@ -978,6 +980,7 @@ async def fetch_hn_hiring(client: httpx.AsyncClient, cfg: dict[str, Any]) -> lis
                 posted_ts=parse_timestamp(comment.get("created_at_i") or comment.get("created_at")),
                 location=loc_label,
                 is_restricted=is_restricted,
+                location_status=loc_status,
                 tags=["YC / HN Hiring"],
                 experience=detect_experience(title, plain),
                 url=apply_url,
